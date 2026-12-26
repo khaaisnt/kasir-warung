@@ -1,0 +1,15 @@
+# Dependencies & build output
+node_modules
+dist
+dist-ssr
+*.local
+
+# Environment variables (JANGAN commit .env yang berisi key asli)
+.env
+.env.*
+!.env.example
+
+# Firebase cache
+.firebase/
+firebase-debug.log
+firestore-debug.log
