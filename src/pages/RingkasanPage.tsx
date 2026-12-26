@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ChevronUp,
   Copy,
+  Printer,
   QrCode,
   Receipt,
   ShoppingBag,
@@ -16,7 +17,9 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
+import { SaleTransaction } from '../types';
 import { useApp } from '../context/AppContext';
+import { ReceiptModal } from '../components/ReceiptModal';
 import { formatRupiah } from '../utils/currency';
 import {
   formatIndonesianDate,
@@ -44,6 +47,7 @@ export function RingkasanPage() {
 
   const [expandedSaleId, setExpandedSaleId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [printingSale, setPrintingSale] = useState<SaleTransaction | null>(null);
 
   const isProfit = dailySummary.netProfit >= 0;
   const isToday = selectedDate === todayDate;
@@ -399,6 +403,14 @@ export function RingkasanPage() {
                             </div>
                           </div>
                         )}
+                      <button
+                        type="button"
+                        onClick={() => setPrintingSale(sale)}
+                        className="mt-3 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-4 text-sm font-extrabold text-slate-800 transition hover:bg-slate-100 active:scale-[0.99]"
+                      >
+                        <Printer className="h-4 w-4" />
+                        Cetak Ulang Struk (58mm)
+                      </button>
                     </div>
                   )}
                 </li>
@@ -407,6 +419,13 @@ export function RingkasanPage() {
           </ul>
         )}
       </section>
+
+      <ReceiptModal
+        transaction={printingSale}
+        onClose={() => setPrintingSale(null)}
+        title="Struk Transaksi"
+        closeLabel="Tutup"
+      />
     </div>
   );
 }
