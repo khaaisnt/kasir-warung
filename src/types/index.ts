@@ -11,6 +11,7 @@ export interface MenuItem {
   price: number;
   category: MenuCategory;
   is_available: boolean;
+  image_url?: string; // Foto menu (data URL terkompresi)
   created_at: string;
 }
 

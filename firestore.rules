@@ -19,7 +19,10 @@ service cloud.firestore {
           && request.resource.data.price is number
           && request.resource.data.price > 0
           && request.resource.data.category in ['Makanan', 'Minuman', 'Tambahan']
-          && request.resource.data.is_available is bool;
+          && request.resource.data.is_available is bool
+          && (!('image_url' in request.resource.data)
+              || (request.resource.data.image_url is string
+                  && request.resource.data.image_url.size() <= 350000));
       }
 
       // Transaksi penjualan harian

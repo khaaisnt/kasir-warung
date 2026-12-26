@@ -16,6 +16,7 @@ import { formatRupiah } from '../utils/currency';
 import { CustomPriceModal } from '../components/CustomPriceModal';
 import { CheckoutModal } from '../components/CheckoutModal';
 import { ReceiptModal } from '../components/ReceiptModal';
+import { MenuPhoto } from '../components/MenuPhoto';
 
 const CATEGORY_TABS: ('Semua' | MenuCategory)[] = [
   'Semua',
@@ -43,6 +44,7 @@ export function KasirPage() {
     clearCart,
     completeSale,
     requestConfirm,
+    setActiveTab,
   } = useApp();
 
   const [selectedCategory, setSelectedCategory] = useState<
@@ -158,7 +160,25 @@ export function KasirPage() {
       </div>
 
       {/* Grid Kartu Menu */}
-      {filteredMenu.length === 0 ? (
+      {menuItems.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center">
+          <p className="text-lg font-extrabold text-slate-800">
+            Belum ada menu warung
+          </p>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+            Tambahkan menu beserta fotonya di tab Menu agar mudah dipilih saat
+            melayani pembeli, atau langsung pakai Input Harga Bebas.
+          </p>
+          <button
+            type="button"
+            onClick={() => setActiveTab('menu')}
+            className="mt-5 inline-flex min-h-[50px] items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-6 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-700 active:scale-95"
+          >
+            <Plus className="h-5 w-5" />
+            Tambah Menu Pertama
+          </button>
+        </div>
+      ) : filteredMenu.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center">
           <p className="text-base font-bold text-slate-700">
             Menu tidak ditemukan
@@ -177,9 +197,9 @@ export function KasirPage() {
             return (
               <div
                 key={item.id}
-                className={`relative flex min-h-[124px] flex-col justify-between rounded-3xl border-2 bg-white p-3.5 shadow-card transition ${
+                className={`relative flex flex-col overflow-hidden rounded-3xl border-2 bg-white shadow-card transition ${
                   !isAvailable
-                    ? 'border-slate-200 bg-slate-100 opacity-65'
+                    ? 'border-slate-200 bg-slate-100 opacity-75'
                     : qtyInCart > 0
                       ? 'border-emerald-600 bg-emerald-50/40'
                       : 'border-slate-100 hover:border-slate-300'
@@ -189,52 +209,73 @@ export function KasirPage() {
                   type="button"
                   disabled={!isAvailable}
                   onClick={() => addMenuToCart(item)}
-                  className="flex flex-1 flex-col items-start text-left active:scale-[0.98] disabled:cursor-not-allowed"
+                  className="flex flex-1 flex-col items-stretch text-left active:scale-[0.98] disabled:cursor-not-allowed"
                 >
-                  <span
-                    className={`mb-2 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${
-                      isAvailable
-                        ? CATEGORY_BADGE_CLASS[item.category]
-                        : 'border-slate-300 bg-slate-200 text-slate-600'
-                    }`}
-                  >
-                    {isAvailable ? item.category : 'Habis'}
-                  </span>
-                  <h3 className="line-clamp-2 text-[15px] font-extrabold leading-snug text-slate-900">
-                    {item.name}
-                  </h3>
-                  <p className="mt-1.5 text-lg font-extrabold tabular-nums text-emerald-700">
-                    {formatRupiah(item.price)}
-                  </p>
+                  {/* Foto Menu (rasio 4:3) */}
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                    <MenuPhoto
+                      src={item.image_url}
+                      alt={item.name}
+                      category={item.category}
+                      className={!isAvailable ? 'grayscale' : ''}
+                    />
+                    <span
+                      className={`absolute left-2 top-2 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold shadow-sm backdrop-blur-sm ${
+                        isAvailable
+                          ? CATEGORY_BADGE_CLASS[item.category]
+                          : 'border-slate-300 bg-slate-800/80 text-white'
+                      }`}
+                    >
+                      {isAvailable ? item.category : 'Habis'}
+                    </span>
+                    {!isAvailable && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-slate-900/35">
+                        <span className="rounded-full bg-slate-900/80 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-white">
+                          Habis
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-1 flex-col justify-between p-3">
+                    <h3 className="line-clamp-2 text-[14px] font-extrabold leading-snug text-slate-900">
+                      {item.name}
+                    </h3>
+                    <p className="mt-1 text-base font-extrabold tabular-nums text-emerald-700">
+                      {formatRupiah(item.price)}
+                    </p>
+                  </div>
                 </button>
 
                 {/* Kontrol qty cepat jika sudah ada di keranjang */}
                 {qtyInCart > 0 && isAvailable && (
-                  <div className="mt-2.5 flex items-center justify-between gap-1 rounded-2xl bg-white p-1 ring-1 ring-emerald-200">
-                    <button
-                      type="button"
-                      onClick={() => updateCartQty(item.id, -1)}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition active:scale-95"
-                      aria-label={`Kurangi ${item.name}`}
-                    >
-                      <Minus className="h-4 w-4 stroke-[2.5]" />
-                    </button>
-                    <span className="text-base font-extrabold tabular-nums text-emerald-800">
-                      {qtyInCart}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => addMenuToCart(item)}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white transition active:scale-95"
-                      aria-label={`Tambah ${item.name}`}
-                    >
-                      <Plus className="h-4 w-4 stroke-[2.5]" />
-                    </button>
+                  <div className="px-2.5 pb-2.5">
+                    <div className="flex items-center justify-between gap-1 rounded-2xl bg-white p-1 ring-1 ring-emerald-200">
+                      <button
+                        type="button"
+                        onClick={() => updateCartQty(item.id, -1)}
+                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition active:scale-95"
+                        aria-label={`Kurangi ${item.name}`}
+                      >
+                        <Minus className="h-4 w-4 stroke-[2.5]" />
+                      </button>
+                      <span className="text-base font-extrabold tabular-nums text-emerald-800">
+                        {qtyInCart}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => addMenuToCart(item)}
+                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white transition active:scale-95"
+                        aria-label={`Tambah ${item.name}`}
+                      >
+                        <Plus className="h-4 w-4 stroke-[2.5]" />
+                      </button>
+                    </div>
                   </div>
                 )}
 
                 {qtyInCart > 0 && (
-                  <span className="absolute -right-1.5 -top-1.5 flex h-7 min-w-[28px] items-center justify-center rounded-full bg-emerald-600 px-1.5 text-xs font-extrabold text-white shadow">
+                  <span className="absolute right-2 top-2 flex h-7 min-w-[28px] items-center justify-center rounded-full bg-emerald-600 px-1.5 text-xs font-extrabold text-white shadow-md ring-2 ring-white">
                     {qtyInCart}
                   </span>
                 )}

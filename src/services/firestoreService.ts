@@ -12,7 +12,6 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { ExpenseRecord, MenuItem, SaleTransaction } from '../types';
-import { createSeedMenuItems } from './seed';
 
 const DEFAULT_SHOP_NAME = 'Warung Makan';
 
@@ -51,7 +50,7 @@ function stripUndefined<T extends Record<string, unknown>>(obj: T): T {
 
 export const firestoreService = {
   /**
-   * Membuat dokumen warung & menu awal secara otomatis saat pengguna baru login.
+   * Membuat dokumen profil warung kosong secara otomatis saat pengguna baru login.
    * Bersifat idempoten sehingga tidak pernah menimpa data yang sudah ada.
    */
   async ensureUserWorkspace(
@@ -59,7 +58,6 @@ export const firestoreService = {
     email: string | null,
     displayName: string | null
   ): Promise<void> {
-    const firestore = requireDb();
     const profileRef = userDocRef(uid);
     const snap = await getDoc(profileRef);
 
@@ -72,8 +70,7 @@ export const firestoreService = {
       ? `Warung ${displayName.split(' ')[0]}`
       : DEFAULT_SHOP_NAME;
 
-    const batch = writeBatch(firestore);
-    batch.set(
+    await setDoc(
       profileRef,
       {
         shop_name: defaultShop,
@@ -84,13 +81,6 @@ export const firestoreService = {
       },
       { merge: true }
     );
-
-    const seedMenus = createSeedMenuItems();
-    for (const item of seedMenus) {
-      batch.set(doc(firestore, 'users', uid, 'menu_items', item.id), item);
-    }
-
-    await batch.commit();
   },
 
   subscribeShopProfile(

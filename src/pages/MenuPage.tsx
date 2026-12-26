@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
+  Camera,
   Cloud,
   CloudUpload,
   HardDrive,
+  Loader2,
   LogOut,
   Pencil,
   Plus,
@@ -14,7 +16,9 @@ import {
 import { MenuCategory, MenuItem } from '../types';
 import { useApp } from '../context/AppContext';
 import { formatRupiah } from '../utils/currency';
+import { compressMenuImage } from '../utils/image';
 import { CurrencyInput } from '../components/CurrencyInput';
+import { MenuPhoto } from '../components/MenuPhoto';
 
 const MENU_CATEGORIES: MenuCategory[] = ['Makanan', 'Minuman', 'Tambahan'];
 
@@ -47,8 +51,12 @@ export function MenuPage() {
   const [price, setPrice] = useState(0);
   const [category, setCategory] = useState<MenuCategory>('Makanan');
   const [isAvailable, setIsAvailable] = useState(true);
+  const [imageUrl, setImageUrl] = useState<string>('');
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const [imageError, setImageError] = useState('');
   const [nameError, setNameError] = useState('');
   const [priceError, setPriceError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [isEditingShop, setIsEditingShop] = useState(false);
   const [draftShopName, setDraftShopName] = useState(shopName);
@@ -69,6 +77,8 @@ export function MenuPage() {
     setPrice(0);
     setCategory('Makanan');
     setIsAvailable(true);
+    setImageUrl('');
+    setImageError('');
     setNameError('');
     setPriceError('');
     setIsFormOpen(true);
@@ -80,6 +90,8 @@ export function MenuPage() {
     setPrice(item.price);
     setCategory(item.category);
     setIsAvailable(item.is_available);
+    setImageUrl(item.image_url || '');
+    setImageError('');
     setNameError('');
     setPriceError('');
     setIsFormOpen(true);
@@ -88,6 +100,25 @@ export function MenuPage() {
   const closeForm = () => {
     setIsFormOpen(false);
     setEditingItem(null);
+  };
+
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setImageError('');
+    setIsProcessingImage(true);
+    try {
+      const compressed = await compressMenuImage(file);
+      setImageUrl(compressed);
+    } catch (err) {
+      setImageError(
+        err instanceof Error ? err.message : 'Gagal memproses foto menu.'
+      );
+    } finally {
+      setIsProcessingImage(false);
+    }
   };
 
   const handleSaveMenu = (e: React.FormEvent) => {
@@ -108,7 +139,7 @@ export function MenuPage() {
       setPriceError('');
     }
 
-    if (!valid) return;
+    if (!valid || isProcessingImage) return;
 
     if (editingItem) {
       updateMenuItem(editingItem.id, {
@@ -116,6 +147,7 @@ export function MenuPage() {
         price,
         category,
         is_available: isAvailable,
+        image_url: imageUrl || undefined,
       });
     } else {
       addMenuItem({
@@ -123,6 +155,7 @@ export function MenuPage() {
         price,
         category,
         is_available: isAvailable,
+        image_url: imageUrl || undefined,
       });
     }
     closeForm();
@@ -373,27 +406,38 @@ export function MenuPage() {
               }`}
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
-                      {item.category}
-                    </span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                        item.is_available
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {item.is_available ? 'Tersedia' : 'Habis'}
-                    </span>
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <div className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-2xl border border-slate-100 bg-slate-100">
+                    <MenuPhoto
+                      src={item.image_url}
+                      alt={item.name}
+                      category={item.category}
+                      iconClassName="h-7 w-7"
+                      className={!item.is_available ? 'grayscale' : ''}
+                    />
                   </div>
-                  <h3 className="mt-1.5 text-base font-extrabold text-slate-900">
-                    {item.name}
-                  </h3>
-                  <p className="text-lg font-extrabold tabular-nums text-emerald-700">
-                    {formatRupiah(item.price)}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
+                        {item.category}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          item.is_available
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {item.is_available ? 'Tersedia' : 'Habis'}
+                      </span>
+                    </div>
+                    <h3 className="mt-1 truncate text-base font-extrabold text-slate-900">
+                      {item.name}
+                    </h3>
+                    <p className="text-lg font-extrabold tabular-nums text-emerald-700">
+                      {formatRupiah(item.price)}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
@@ -480,6 +524,70 @@ export function MenuPage() {
             </div>
 
             <div className="space-y-4">
+              {/* Upload / Preview Foto Menu */}
+              <div>
+                <p className="mb-1.5 text-sm font-bold text-slate-700">
+                  Foto Menu{' '}
+                  <span className="font-normal text-slate-400">(opsional)</span>
+                </p>
+                <div className="flex items-center gap-3">
+                  <div className="relative h-24 w-32 shrink-0 overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50">
+                    <MenuPhoto
+                      src={imageUrl || undefined}
+                      alt={name || 'Preview menu'}
+                      category={category}
+                      iconClassName="h-8 w-8"
+                    />
+                    {isProcessingImage && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-white/80">
+                        <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-1 flex-col gap-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageSelect}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={isProcessingImage}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 bg-white px-3 text-xs font-extrabold text-slate-800 transition hover:bg-slate-50 active:scale-95 disabled:opacity-60"
+                    >
+                      <Camera className="h-4 w-4 text-emerald-600" />
+                      {imageUrl ? 'Ganti Foto' : 'Pilih / Ambil Foto'}
+                    </button>
+                    {imageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setImageUrl('');
+                          setImageError('');
+                        }}
+                        className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-2xl bg-rose-50 px-3 text-xs font-bold text-rose-600 transition hover:bg-rose-100 active:scale-95"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Hapus Foto
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {imageError ? (
+                  <p className="mt-1.5 text-xs font-semibold text-rose-600">
+                    {imageError}
+                  </p>
+                ) : (
+                  <p className="mt-1.5 text-[11px] font-medium text-slate-400">
+                    Otomatis diperkecil agar ringan &amp; cepat dimuat di HP.
+                  </p>
+                )}
+              </div>
+
               <div>
                 <label
                   htmlFor="menu-name-input"

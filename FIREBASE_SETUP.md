@@ -51,7 +51,7 @@ Ikuti langkah-langkah berikut agar **KasirWarung** terhubung ke **Firebase Authe
 Struktur data otomatis dibuat saat pengguna pertama kali login:
 ```text
 users/{uid}                         # nama warung, email pemilik
-users/{uid}/menu_items/{menuId}     # daftar menu (12 menu awal otomatis dibuat)
+users/{uid}/menu_items/{menuId}     # daftar menu beserta foto (awal kosong)
 users/{uid}/sales/{saleId}          # transaksi penjualan per tanggal lokal
 users/{uid}/expenses/{expenseId}    # catatan belanja per tanggal lokal
 ```

@@ -1,5 +1,4 @@
 import { ExpenseRecord, MenuItem, SaleTransaction } from '../types';
-import { createSeedMenuItems } from './seed';
 
 const STORAGE_KEYS = {
   MENU_ITEMS: 'kasirwarung_v1_menu_items',
@@ -42,8 +41,7 @@ export const storageService = {
     try {
       const initialized = localStorage.getItem(STORAGE_KEYS.INITIALIZED);
       if (!initialized) {
-        const seedMenus = createSeedMenuItems();
-        writeJson(STORAGE_KEYS.MENU_ITEMS, seedMenus);
+        writeJson(STORAGE_KEYS.MENU_ITEMS, []);
         writeJson(STORAGE_KEYS.SALES, []);
         writeJson(STORAGE_KEYS.EXPENSES, []);
         localStorage.setItem(STORAGE_KEYS.SHOP_NAME, DEFAULT_SHOP_NAME);
@@ -94,12 +92,6 @@ export const storageService = {
     } catch {
       return false;
     }
-  },
-
-  resetMenuToDefault(): MenuItem[] {
-    const seedMenus = createSeedMenuItems();
-    writeJson(STORAGE_KEYS.MENU_ITEMS, seedMenus);
-    return seedMenus;
   },
 
   clearAllData(): void {

@@ -39,6 +39,7 @@ interface AddMenuInput {
   price: number;
   category: MenuCategory;
   is_available?: boolean;
+  image_url?: string;
 }
 
 interface UpdateMenuInput {
@@ -46,6 +47,7 @@ interface UpdateMenuInput {
   price: number;
   category: MenuCategory;
   is_available: boolean;
+  image_url?: string;
 }
 
 interface AddExpenseInput {
@@ -767,6 +769,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         price: Math.round(input.price),
         category: input.category,
         is_available: input.is_available ?? true,
+        ...(input.image_url ? { image_url: input.image_url } : {}),
         created_at: new Date().toISOString(),
       };
 
@@ -793,6 +796,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         price: Math.round(input.price),
         category: input.category,
         is_available: input.is_available,
+        ...(input.image_url ? { image_url: input.image_url } : {}),
         created_at: existing?.created_at || new Date().toISOString(),
       };
 

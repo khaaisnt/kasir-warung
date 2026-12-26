@@ -32,7 +32,7 @@ npm run preview
 src/
 ├── types/       # Interface TypeScript
 ├── utils/       # formatRupiah, getLocalDateString, kalkulasi ringkasan, laporan WA
-├── services/    # firebase.ts, authService.ts, firestoreService.ts, storage.ts, seed.ts
+├── services/    # firebase.ts, authService.ts, firestoreService.ts, storage.ts
 ├── context/     # State global & sinkronisasi real-time (AppContext)
 ├── components/  # Header, BottomNav, CurrencyInput, Modal, Toast
 └── pages/       # LoginPage, KasirPage, BelanjaPage, RingkasanPage, MenuPage
