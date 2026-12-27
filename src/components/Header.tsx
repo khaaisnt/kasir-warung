@@ -81,13 +81,13 @@ export function Header() {
 
         <button
           type="button"
-          onClick={() => setActiveTab('ringkasan')}
+          onClick={() => setActiveTab('buku_kas')}
           className={`shrink-0 rounded-2xl px-3 py-2 text-right transition active:scale-95 ${
-            activeTab === 'ringkasan'
+            activeTab === 'buku_kas'
               ? 'bg-emerald-50 ring-1 ring-emerald-200'
               : 'bg-slate-100 hover:bg-slate-200/70'
           }`}
-          aria-label="Lihat ringkasan penjualan hari ini"
+          aria-label="Lihat Buku Kas hari ini"
         >
           <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
             Masuk Hari Ini

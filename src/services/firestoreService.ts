@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  increment,
   onSnapshot,
   query,
   setDoc,
@@ -11,7 +12,7 @@ import {
   Unsubscribe,
 } from 'firebase/firestore';
 import { db } from './firebase';
-import { ExpenseRecord, MenuItem, SaleTransaction } from '../types';
+import { ExpenseRecord, MenuItem, SaleTransaction, ShopProfile } from '../types';
 
 const DEFAULT_SHOP_NAME = 'Warung Makan';
 
@@ -75,6 +76,8 @@ export const firestoreService = {
       {
         shop_name: defaultShop,
         owner_email: email || '',
+        capital_balance: 0,
+        capital_configured: false,
         initialized: true,
         created_at: now,
         updated_at: now,
@@ -85,7 +88,7 @@ export const firestoreService = {
 
   subscribeShopProfile(
     uid: string,
-    onData: (shopName: string) => void,
+    onData: (profile: ShopProfile) => void,
     onError: (err: Error) => void
   ): Unsubscribe {
     return onSnapshot(
@@ -93,13 +96,25 @@ export const firestoreService = {
       (snap) => {
         if (snap.exists()) {
           const data = snap.data();
-          onData(
-            typeof data.shop_name === 'string' && data.shop_name.trim()
-              ? data.shop_name
-              : DEFAULT_SHOP_NAME
-          );
+          const rawBalance = Number(data.capital_balance);
+          onData({
+            shopName:
+              typeof data.shop_name === 'string' && data.shop_name.trim()
+                ? data.shop_name
+                : DEFAULT_SHOP_NAME,
+            capitalBalance: Number.isFinite(rawBalance) ? rawBalance : 0,
+            capitalConfigured: Boolean(data.capital_configured),
+            capitalUpdatedAt:
+              typeof data.capital_updated_at === 'string'
+                ? data.capital_updated_at
+                : undefined,
+          });
         } else {
-          onData(DEFAULT_SHOP_NAME);
+          onData({
+            shopName: DEFAULT_SHOP_NAME,
+            capitalBalance: 0,
+            capitalConfigured: false,
+          });
         }
       },
       (err) => onError(err)
@@ -112,6 +127,40 @@ export const firestoreService = {
       {
         shop_name: name.trim() || DEFAULT_SHOP_NAME,
         updated_at: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+  },
+
+  /**
+   * Mengatur langsung nominal saldo modal warung saat ini (bersifat selamanya).
+   */
+  async setCapitalBalance(uid: string, amount: number): Promise<void> {
+    const now = new Date().toISOString();
+    await setDoc(
+      userDocRef(uid),
+      {
+        capital_balance: Math.round(amount),
+        capital_configured: true,
+        capital_updated_at: now,
+        updated_at: now,
+      },
+      { merge: true }
+    );
+  },
+
+  /**
+   * Menambah (atau mengoreksi) saldo modal secara atomik dengan increment().
+   */
+  async adjustCapitalBalance(uid: string, delta: number): Promise<void> {
+    const now = new Date().toISOString();
+    await setDoc(
+      userDocRef(uid),
+      {
+        capital_balance: increment(Math.round(delta)),
+        capital_configured: true,
+        capital_updated_at: now,
+        updated_at: now,
       },
       { merge: true }
     );
@@ -207,14 +256,56 @@ export const firestoreService = {
     );
   },
 
+  /**
+   * Menyimpan catatan belanja. Jika sumber dana dari MODAL_PAGI (Saldo Modal),
+   * saldo modal warung dikurangi secara atomik di Firestore dalam satu batch.
+   */
   async saveExpense(uid: string, expense: ExpenseRecord): Promise<void> {
-    const ref = doc(requireDb(), 'users', uid, 'expenses', expense.id);
-    await setDoc(ref, stripUndefined({ ...expense }));
+    const firestore = requireDb();
+    const batch = writeBatch(firestore);
+    const expRef = doc(firestore, 'users', uid, 'expenses', expense.id);
+    batch.set(expRef, stripUndefined({ ...expense }));
+
+    if (expense.source === 'MODAL_PAGI') {
+      const now = new Date().toISOString();
+      batch.set(
+        doc(firestore, 'users', uid),
+        {
+          capital_balance: increment(-Math.round(expense.amount)),
+          capital_updated_at: now,
+          updated_at: now,
+        },
+        { merge: true }
+      );
+    }
+
+    await batch.commit();
   },
 
-  async deleteExpense(uid: string, expenseId: string): Promise<void> {
-    const ref = doc(requireDb(), 'users', uid, 'expenses', expenseId);
-    await deleteDoc(ref);
+  /**
+   * Menghapus catatan belanja. Jika sumber dana dari MODAL_PAGI (Saldo Modal),
+   * nominal belanja otomatis dikembalikan ke saldo modal secara atomik.
+   */
+  async deleteExpense(uid: string, expense: ExpenseRecord): Promise<void> {
+    const firestore = requireDb();
+    const batch = writeBatch(firestore);
+    const expRef = doc(firestore, 'users', uid, 'expenses', expense.id);
+    batch.delete(expRef);
+
+    if (expense.source === 'MODAL_PAGI') {
+      const now = new Date().toISOString();
+      batch.set(
+        doc(firestore, 'users', uid),
+        {
+          capital_balance: increment(Math.round(expense.amount)),
+          capital_updated_at: now,
+          updated_at: now,
+        },
+        { merge: true }
+      );
+    }
+
+    await batch.commit();
   },
 
   /**
@@ -225,13 +316,18 @@ export const firestoreService = {
     uid: string,
     data: {
       shopName?: string;
+      capitalBalance?: number;
+      capitalConfigured?: boolean;
       menuItems: MenuItem[];
       sales: SaleTransaction[];
       expenses: ExpenseRecord[];
     }
   ): Promise<void> {
     const firestore = requireDb();
-    const ops: Array<{ path: [string, string, string, string]; payload: Record<string, unknown> }> = [];
+    const ops: Array<{
+      path: [string, string, string, string];
+      payload: Record<string, unknown>;
+    }> = [];
 
     for (const m of data.menuItems) {
       ops.push({
@@ -252,7 +348,6 @@ export const firestoreService = {
       });
     }
 
-    // Firestore writeBatch maksimum 500 operasi per batch
     const chunkSize = 400;
     for (let i = 0; i < ops.length; i += chunkSize) {
       const batch = writeBatch(firestore);
@@ -265,6 +360,9 @@ export const firestoreService = {
 
     if (data.shopName && data.shopName.trim()) {
       await this.saveShopName(uid, data.shopName);
+    }
+    if (data.capitalConfigured && typeof data.capitalBalance === 'number') {
+      await this.setCapitalBalance(uid, data.capitalBalance);
     }
   },
 };

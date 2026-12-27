@@ -86,6 +86,13 @@ interface AppContextValue {
   shopName: string;
   updateShopName: (name: string) => void;
 
+  // Saldo Modal Warung (selamanya / lintas hari)
+  capitalBalance: number;
+  capitalConfigured: boolean;
+  capitalUpdatedAt?: string;
+  setCapitalBalance: (amount: number) => void;
+  addCapitalBalance: (amount: number) => void;
+
   menuItems: MenuItem[];
   sales: SaleTransaction[];
   expenses: ExpenseRecord[];
@@ -157,6 +164,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // State data untuk mode Firebase
   const [cloudShopName, setCloudShopName] = useState<string>('Warung Makan');
+  const [cloudCapitalBalance, setCloudCapitalBalance] = useState<number>(0);
+  const [cloudCapitalConfigured, setCloudCapitalConfigured] =
+    useState<boolean>(false);
+  const [cloudCapitalUpdatedAt, setCloudCapitalUpdatedAt] = useState<
+    string | undefined
+  >(undefined);
   const [cloudMenuItems, setCloudMenuItems] = useState<MenuItem[]>([]);
   const [cloudDaySales, setCloudDaySales] = useState<SaleTransaction[]>([]);
   const [cloudDayExpenses, setCloudDayExpenses] = useState<ExpenseRecord[]>([]);
@@ -167,6 +180,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [localShopName, setLocalShopName] = useState<string>(() => {
     storageService.init();
     return storageService.getShopName();
+  });
+  const [localCapital, setLocalCapital] = useState(() => {
+    storageService.init();
+    return storageService.getCapitalProfile();
   });
   const [localMenuItems, setLocalMenuItems] = useState<MenuItem[]>(() => {
     storageService.init();
@@ -322,8 +339,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       unsubShop = firestoreService.subscribeShopProfile(
         user.uid,
-        (name) => {
-          setCloudShopName(name);
+        (profile) => {
+          setCloudShopName(profile.shopName);
+          setCloudCapitalBalance(profile.capitalBalance);
+          setCloudCapitalConfigured(profile.capitalConfigured);
+          setCloudCapitalUpdatedAt(profile.capitalUpdatedAt);
           setSyncState(navigator.onLine ? 'synced' : 'offline');
         },
         handleFirestoreError
@@ -429,6 +449,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Pilih sumber data aktif
   const shopName = appMode === 'firebase' ? cloudShopName : localShopName;
+  const capitalBalance =
+    appMode === 'firebase' ? cloudCapitalBalance : localCapital.capitalBalance;
+  const capitalConfigured =
+    appMode === 'firebase'
+      ? cloudCapitalConfigured
+      : localCapital.capitalConfigured;
+  const capitalUpdatedAt =
+    appMode === 'firebase'
+      ? cloudCapitalUpdatedAt
+      : localCapital.capitalUpdatedAt;
   const menuItems = appMode === 'firebase' ? cloudMenuItems : localMenuItems;
 
   const daySales = useMemo(() => {
@@ -472,6 +502,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const enterLocalMode = useCallback(() => {
     storageService.init();
     setLocalShopName(storageService.getShopName());
+    setLocalCapital(storageService.getCapitalProfile());
     setLocalMenuItems(storageService.getMenuItems());
     setLocalSales(storageService.getSales());
     setLocalExpenses(storageService.getExpenses());
@@ -516,6 +547,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSyncState('syncing');
       await firestoreService.importLocalData(user.uid, {
         shopName: localShopName,
+        capitalBalance: localCapital.capitalBalance,
+        capitalConfigured: localCapital.capitalConfigured,
         menuItems: localMenuItems,
         sales: localSales,
         expenses: localExpenses,
@@ -531,6 +564,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     appMode,
     user,
     localShopName,
+    localCapital.capitalBalance,
+    localCapital.capitalConfigured,
     localMenuItems,
     localSales,
     localExpenses,
@@ -567,6 +602,60 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         storageService.saveShopName(cleaned);
       }
       showToast('Nama warung berhasil disimpan');
+    },
+    [appMode, user, runCloudMutation, showToast]
+  );
+
+  const setCapitalBalance = useCallback(
+    (amount: number) => {
+      const safe = Math.max(0, Math.round(amount));
+      const now = new Date().toISOString();
+      if (appMode === 'firebase' && user) {
+        setCloudCapitalBalance(safe);
+        setCloudCapitalConfigured(true);
+        setCloudCapitalUpdatedAt(now);
+        runCloudMutation(
+          () => firestoreService.setCapitalBalance(user.uid, safe),
+          'Gagal menyimpan saldo modal ke Firebase'
+        );
+      } else {
+        setLocalCapital({
+          capitalBalance: safe,
+          capitalConfigured: true,
+          capitalUpdatedAt: now,
+        });
+        storageService.saveCapitalProfile(safe, true, now);
+      }
+      showToast('Saldo modal berhasil diperbarui');
+    },
+    [appMode, user, runCloudMutation, showToast]
+  );
+
+  const addCapitalBalance = useCallback(
+    (amount: number) => {
+      const delta = Math.round(amount);
+      if (delta <= 0) return;
+      const now = new Date().toISOString();
+      if (appMode === 'firebase' && user) {
+        setCloudCapitalBalance((prev) => prev + delta);
+        setCloudCapitalConfigured(true);
+        setCloudCapitalUpdatedAt(now);
+        runCloudMutation(
+          () => firestoreService.adjustCapitalBalance(user.uid, delta),
+          'Gagal menambah saldo modal ke Firebase'
+        );
+      } else {
+        setLocalCapital((prev) => {
+          const nextBalance = prev.capitalBalance + delta;
+          storageService.saveCapitalProfile(nextBalance, true, now);
+          return {
+            capitalBalance: nextBalance,
+            capitalConfigured: true,
+            capitalUpdatedAt: now,
+          };
+        });
+      }
+      showToast('Modal berhasil ditambahkan');
     },
     [appMode, user, runCloudMutation, showToast]
   );
@@ -738,8 +827,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
       } else {
         setLocalExpenses((prev) => [record, ...prev]);
+        if (record.source === 'MODAL_PAGI') {
+          const now = new Date().toISOString();
+          setLocalCapital((prev) => {
+            const nextBalance = prev.capitalBalance - record.amount;
+            storageService.saveCapitalProfile(
+              nextBalance,
+              prev.capitalConfigured,
+              now
+            );
+            return {
+              ...prev,
+              capitalBalance: nextBalance,
+              capitalUpdatedAt: now,
+            };
+          });
+        }
       }
-      showToast('Catatan belanja berhasil disimpan');
+      showToast(
+        record.source === 'MODAL_PAGI'
+          ? 'Belanja disimpan & saldo modal berkurang'
+          : 'Catatan belanja dari laci disimpan'
+      );
       return record;
     },
     [selectedDate, appMode, user, runCloudMutation, showToast]
@@ -747,17 +856,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const deleteExpense = useCallback(
     (expenseId: string) => {
+      const target = dayExpenses.find((e) => e.id === expenseId) ||
+        localExpenses.find((e) => e.id === expenseId);
+
       if (appMode === 'firebase' && user) {
-        runCloudMutation(
-          () => firestoreService.deleteExpense(user.uid, expenseId),
-          'Gagal menghapus belanja dari Firebase'
-        );
+        if (target) {
+          runCloudMutation(
+            () => firestoreService.deleteExpense(user.uid, target),
+            'Gagal menghapus belanja dari Firebase'
+          );
+        }
       } else {
         setLocalExpenses((prev) => prev.filter((e) => e.id !== expenseId));
+        if (target && target.source === 'MODAL_PAGI') {
+          const now = new Date().toISOString();
+          setLocalCapital((prev) => {
+            const nextBalance = prev.capitalBalance + target.amount;
+            storageService.saveCapitalProfile(
+              nextBalance,
+              prev.capitalConfigured,
+              now
+            );
+            return {
+              ...prev,
+              capitalBalance: nextBalance,
+              capitalUpdatedAt: now,
+            };
+          });
+        }
       }
-      showToast('Catatan belanja dihapus', 'info');
+      showToast(
+        target?.source === 'MODAL_PAGI'
+          ? 'Belanja dihapus & saldo modal dikembalikan'
+          : 'Catatan belanja dihapus',
+        'info'
+      );
     },
-    [appMode, user, runCloudMutation, showToast]
+    [appMode, user, dayExpenses, localExpenses, runCloudMutation, showToast]
   );
 
   // Menu actions
@@ -880,6 +1015,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       todayDate,
       shopName,
       updateShopName,
+      capitalBalance,
+      capitalConfigured,
+      capitalUpdatedAt,
+      setCapitalBalance,
+      addCapitalBalance,
       menuItems,
       sales: daySales,
       expenses: dayExpenses,
@@ -927,6 +1067,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       todayDate,
       shopName,
       updateShopName,
+      capitalBalance,
+      capitalConfigured,
+      capitalUpdatedAt,
+      setCapitalBalance,
+      addCapitalBalance,
       menuItems,
       daySales,
       dayExpenses,

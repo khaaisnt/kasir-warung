@@ -1,4 +1,4 @@
-import { BarChart3, ShoppingBag, Store, UtensilsCrossed } from 'lucide-react';
+import { BookOpen, ShoppingBag, Store, UtensilsCrossed } from 'lucide-react';
 import { ActiveTab } from '../types';
 import { useApp } from '../context/AppContext';
 
@@ -9,7 +9,7 @@ const NAV_ITEMS: {
 }[] = [
   { id: 'kasir', label: 'Kasir', icon: Store },
   { id: 'belanja', label: 'Belanja', icon: ShoppingBag },
-  { id: 'ringkasan', label: 'Ringkasan', icon: BarChart3 },
+  { id: 'buku_kas', label: 'Buku Kas', icon: BookOpen },
   { id: 'menu', label: 'Menu', icon: UtensilsCrossed },
 ];
 

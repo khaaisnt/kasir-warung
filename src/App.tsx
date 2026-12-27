@@ -6,7 +6,7 @@ import { ConfirmModal } from './components/ConfirmModal';
 import { Toast } from './components/Toast';
 import { KasirPage } from './pages/KasirPage';
 import { BelanjaPage } from './pages/BelanjaPage';
-import { RingkasanPage } from './pages/RingkasanPage';
+import { BukuKasPage } from './pages/BukuKasPage';
 import { MenuPage } from './pages/MenuPage';
 import { LoginPage } from './pages/LoginPage';
 
@@ -56,7 +56,7 @@ function AppShell() {
       <main className="mx-auto max-w-2xl px-4 pt-4">
         {activeTab === 'kasir' && <KasirPage />}
         {activeTab === 'belanja' && <BelanjaPage />}
-        {activeTab === 'ringkasan' && <RingkasanPage />}
+        {activeTab === 'buku_kas' && <BukuKasPage />}
         {activeTab === 'menu' && <MenuPage />}
       </main>
       <BottomNav />

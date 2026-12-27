@@ -3,7 +3,14 @@ export type PaymentMethod = 'TUNAI' | 'QRIS';
 export type ExpenseCategory = 'Bahan Baku' | 'Gas & Kemasan' | 'Lainnya';
 export type ExpenseSource = 'MODAL_PAGI' | 'LACI_KASIR';
 
-export type ActiveTab = 'kasir' | 'belanja' | 'ringkasan' | 'menu';
+export type ActiveTab = 'kasir' | 'belanja' | 'buku_kas' | 'menu';
+
+export interface ShopProfile {
+  shopName: string;
+  capitalBalance: number; // Saldo modal warung (selamanya, berkurang saat belanja dari modal)
+  capitalConfigured: boolean;
+  capitalUpdatedAt?: string;
+}
 
 export interface MenuItem {
   id: string;

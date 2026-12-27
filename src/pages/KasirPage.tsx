@@ -3,7 +3,6 @@ import {
   ChevronDown,
   ChevronUp,
   Minus,
-  PenLine,
   Plus,
   Search,
   ShoppingCart,
@@ -13,7 +12,6 @@ import {
 import { MenuCategory, PaymentMethod, SaleTransaction } from '../types';
 import { useApp } from '../context/AppContext';
 import { formatRupiah } from '../utils/currency';
-import { CustomPriceModal } from '../components/CustomPriceModal';
 import { CheckoutModal } from '../components/CheckoutModal';
 import { ReceiptModal } from '../components/ReceiptModal';
 import { MenuPhoto } from '../components/MenuPhoto';
@@ -38,7 +36,6 @@ export function KasirPage() {
     cartCount,
     cartTotal,
     addMenuToCart,
-    addCustomItemToCart,
     updateCartQty,
     removeCartItem,
     clearCart,
@@ -51,7 +48,6 @@ export function KasirPage() {
     'Semua' | MenuCategory
   >('Semua');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isCustomOpen, setIsCustomOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isCartExpanded, setIsCartExpanded] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<SaleTransaction | null>(null);
@@ -104,38 +100,27 @@ export function KasirPage() {
 
   return (
     <div className={cartCount > 0 ? 'pb-44' : 'pb-28'}>
-      {/* Aksi cepat: Input Harga Bebas + Cari Menu */}
-      <div className="mb-3 flex flex-col gap-2.5 sm:flex-row">
-        <button
-          type="button"
-          onClick={() => setIsCustomOpen(true)}
-          className="flex min-h-[52px] shrink-0 items-center justify-center gap-2 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 text-sm font-extrabold text-amber-800 shadow-card transition hover:bg-amber-100 active:scale-[0.98] sm:w-auto"
-        >
-          <PenLine className="h-5 w-5" />
-          Input Harga Bebas
-        </button>
-
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari menu..."
-            aria-label="Cari menu"
-            className="min-h-[52px] w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-10 text-base font-medium text-slate-900 shadow-card outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-100 text-slate-500"
-              aria-label="Hapus pencarian"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+      {/* Kolom Pencarian Menu */}
+      <div className="relative mb-3">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Cari menu..."
+          aria-label="Cari menu"
+          className="min-h-[52px] w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-10 text-base font-medium text-slate-900 shadow-card outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => setSearchQuery('')}
+            className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-100 text-slate-500"
+            aria-label="Hapus pencarian"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {/* Filter Kategori */}
@@ -167,7 +152,7 @@ export function KasirPage() {
           </p>
           <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
             Tambahkan menu beserta fotonya di tab Menu agar mudah dipilih saat
-            melayani pembeli, atau langsung pakai Input Harga Bebas.
+            melayani pembeli.
           </p>
           <button
             type="button"
@@ -184,8 +169,7 @@ export function KasirPage() {
             Menu tidak ditemukan
           </p>
           <p className="mt-1 text-sm text-slate-500">
-            Coba ganti kategori, hapus pencarian, atau pakai tombol Input Harga
-            Bebas.
+            Coba ganti kategori atau hapus kata pencarian.
           </p>
         </div>
       ) : (
@@ -399,12 +383,6 @@ export function KasirPage() {
           </div>
         </div>
       )}
-
-      <CustomPriceModal
-        isOpen={isCustomOpen}
-        onClose={() => setIsCustomOpen(false)}
-        onAdd={addCustomItemToCart}
-      />
 
       <CheckoutModal
         isOpen={isCheckoutOpen}

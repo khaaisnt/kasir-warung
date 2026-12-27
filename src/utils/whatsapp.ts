@@ -5,14 +5,15 @@ import { formatIndonesianDate } from './date';
 export function buildWhatsAppReport(
   shopName: string,
   summary: DailySummary,
-  dayExpenses: ExpenseRecord[]
+  dayExpenses: ExpenseRecord[],
+  capitalBalance?: number
 ): string {
   const dateLabel = formatIndonesianDate(summary.businessDate);
   const statusLabel =
     summary.netProfit >= 0 ? 'Untung Bersih' : 'Belum Balik Modal';
 
   const lines: string[] = [
-    `*LAPORAN HARIAN ${shopName.toUpperCase()}*`,
+    `*BUKU KAS HARIAN ${shopName.toUpperCase()}*`,
     `Tanggal: ${dateLabel}`,
     `--------------------------------`,
     `*PEMASUKAN (${summary.transactionCount} transaksi)*`,
@@ -20,20 +21,20 @@ export function buildWhatsAppReport(
     `• QRIS (${summary.qrisTransactionCount}x): ${formatRupiah(summary.totalQrisSales)}`,
     `*Total Pemasukan: ${formatRupiah(summary.totalSales)}*`,
     ``,
-    `*BELANJA / PENGELUARAN (${summary.expenseCount} catatan)*`,
-    `• Modal Pagi: ${formatRupiah(summary.morningCapitalExpenses)}`,
+    `*PENGELUARAN / BELANJA (${summary.expenseCount} catatan)*`,
+    `• Dari Saldo Modal: ${formatRupiah(summary.morningCapitalExpenses)}`,
     `• Dari Laci Kasir: ${formatRupiah(summary.cashDrawerExpenses)}`,
   ];
 
   if (dayExpenses.length > 0) {
-    lines.push(`Rincian belanja:`);
+    lines.push(`Rincian pengeluaran:`);
     for (const exp of dayExpenses) {
       const sourceTag = exp.source === 'LACI_KASIR' ? 'Laci' : 'Modal';
       lines.push(`  - ${exp.title} (${sourceTag}): ${formatRupiah(exp.amount)}`);
     }
   }
 
-  lines.push(`*Total Belanja: ${formatRupiah(summary.totalExpenses)}*`);
+  lines.push(`*Total Pengeluaran: ${formatRupiah(summary.totalExpenses)}*`);
   lines.push(``);
   lines.push(`--------------------------------`);
   lines.push(`*${statusLabel}: ${formatRupiah(summary.netProfit)}*`);
@@ -43,6 +44,11 @@ export function buildWhatsAppReport(
   lines.push(
     `_(Tunai ${formatRupiah(summary.totalCashSales)} - Belanja Laci ${formatRupiah(summary.cashDrawerExpenses)})_`
   );
+
+  if (typeof capitalBalance === 'number') {
+    lines.push(`*Sisa Saldo Modal Warung: ${formatRupiah(capitalBalance)}*`);
+  }
+
   lines.push(`--------------------------------`);
   lines.push(`Dicatat otomatis lewat KasirWarung`);
 

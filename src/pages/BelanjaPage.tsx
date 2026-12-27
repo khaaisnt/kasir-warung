@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   CalendarDays,
   PlusCircle,
+  Settings2,
   ShoppingBag,
   Trash2,
   Wallet,
@@ -10,6 +11,7 @@ import {
 import { ExpenseCategory, ExpenseSource } from '../types';
 import { useApp } from '../context/AppContext';
 import { CurrencyInput } from '../components/CurrencyInput';
+import { CapitalModal } from '../components/CapitalModal';
 import { formatRupiah } from '../utils/currency';
 import { formatIndonesianDate, formatTime } from '../utils/date';
 
@@ -35,6 +37,9 @@ export function BelanjaPage() {
     selectedDate,
     setSelectedDate,
     todayDate,
+    capitalBalance,
+    setCapitalBalance,
+    addCapitalBalance,
     dayExpenses,
     dailySummary,
     addExpense,
@@ -48,6 +53,7 @@ export function BelanjaPage() {
   const [source, setSource] = useState<ExpenseSource>('MODAL_PAGI');
   const [titleError, setTitleError] = useState('');
   const [amountError, setAmountError] = useState('');
+  const [isCapitalOpen, setIsCapitalOpen] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,10 +89,19 @@ export function BelanjaPage() {
     setAmountError('');
   };
 
-  const handleDelete = (id: string, expTitle: string, expAmount: number) => {
+  const handleDelete = (
+    id: string,
+    expTitle: string,
+    expAmount: number,
+    expSource: ExpenseSource
+  ) => {
+    const impactMsg =
+      expSource === 'MODAL_PAGI'
+        ? `Nominal ${formatRupiah(expAmount)} akan dikembalikan ke Saldo Modal warung.`
+        : `Estimasi uang tunai di laci akan terkoreksi otomatis.`;
     requestConfirm({
       title: 'Hapus Catatan Belanja?',
-      message: `Catatan "${expTitle}" sebesar ${formatRupiah(expAmount)} akan dihapus. Angka keuntungan dan uang laci akan dihitung ulang otomatis.`,
+      message: `Catatan "${expTitle}" sebesar ${formatRupiah(expAmount)} akan dihapus. ${impactMsg}`,
       confirmLabel: 'Ya, Hapus',
       onConfirm: () => deleteExpense(id),
     });
@@ -126,7 +141,9 @@ export function BelanjaPage() {
 
         <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-white/20 pt-3 text-xs">
           <div className="rounded-2xl bg-white/15 px-3 py-2">
-            <span className="block font-medium text-rose-100">Modal Pagi</span>
+            <span className="block font-medium text-rose-100">
+              Dari Saldo Modal
+            </span>
             <span className="text-base font-extrabold tabular-nums">
               {formatRupiah(dailySummary.morningCapitalExpenses)}
             </span>
@@ -139,6 +156,26 @@ export function BelanjaPage() {
               {formatRupiah(dailySummary.cashDrawerExpenses)}
             </span>
           </div>
+        </div>
+
+        {/* Sisa Saldo Modal Selamanya */}
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-black/20 px-3.5 py-2.5">
+          <div className="min-w-0">
+            <span className="block text-[10px] font-bold uppercase tracking-wide text-rose-100">
+              Sisa Saldo Modal (Selamanya)
+            </span>
+            <span className="text-base font-extrabold tabular-nums">
+              {formatRupiah(capitalBalance)}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsCapitalOpen(true)}
+            className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-xl bg-white px-3 text-xs font-extrabold text-rose-700 shadow-sm transition hover:bg-rose-50 active:scale-95"
+          >
+            <Settings2 className="h-3.5 w-3.5" />
+            Atur Modal
+          </button>
         </div>
       </div>
 
@@ -260,9 +297,10 @@ export function BelanjaPage() {
                 }`}
               />
               <div>
-                <span className="block text-sm font-extrabold">Modal Pagi</span>
+                <span className="block text-sm font-extrabold">Saldo Modal</span>
                 <span className="block text-xs font-medium text-slate-500">
-                  Tidak mengurangi uang di laci kasir
+                  Mengurangi saldo modal selamanya ({formatRupiah(capitalBalance)}),
+                  tidak mengurangi uang laci
                 </span>
               </div>
             </button>
@@ -284,7 +322,7 @@ export function BelanjaPage() {
               <div>
                 <span className="block text-sm font-extrabold">Laci Kasir</span>
                 <span className="block text-xs font-medium text-slate-500">
-                  Mengurangi estimasi uang di laci
+                  Mengurangi estimasi uang di laci hari ini
                 </span>
               </div>
             </button>
@@ -345,7 +383,7 @@ export function BelanjaPage() {
                     >
                       {exp.source === 'LACI_KASIR'
                         ? 'Laci Kasir'
-                        : 'Modal Pagi'}
+                        : 'Saldo Modal'}
                     </span>
                     <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
                       {exp.category}
@@ -364,7 +402,9 @@ export function BelanjaPage() {
 
                 <button
                   type="button"
-                  onClick={() => handleDelete(exp.id, exp.title, exp.amount)}
+                  onClick={() =>
+                    handleDelete(exp.id, exp.title, exp.amount, exp.source)
+                  }
                   className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 transition hover:bg-rose-100 active:scale-95"
                   aria-label={`Hapus belanja ${exp.title}`}
                 >
@@ -375,6 +415,15 @@ export function BelanjaPage() {
           </ul>
         )}
       </section>
+
+      <CapitalModal
+        isOpen={isCapitalOpen}
+        initialMode="add"
+        currentBalance={capitalBalance}
+        onClose={() => setIsCapitalOpen(false)}
+        onSetBalance={setCapitalBalance}
+        onAddBalance={addCapitalBalance}
+      />
     </div>
   );
 }
